@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	// maxArticles bounds the merged feed, and maxFallbackArticles the general crypto news
-	// returned when a symbol matches nothing.
+	// maxArticles bounds the articles returned for a symbol, and maxFallbackArticles the
+	// general crypto news returned when a symbol matches nothing.
 	maxArticles         = 40
 	maxFallbackArticles = 20
 )
@@ -52,17 +52,27 @@ func (c *CryptoNewsRssClient) GetCryptocurrencyNews(symbol string) (domain.Crypt
 }
 
 // selectForSymbol filters the merged feed down to one symbol, falling back to general news.
+// Articles that name the coin in the headline come first, newest first, then those that
+// only mention it in the summary: a passing mention in the body of a Bitcoin story is
+// weaker coverage of Ether than an Ether headline.
 func selectForSymbol(symbol string, articles []domain.NewsArticle) domain.CryptocurrencyNews {
 	pattern := keywordPattern(symbol)
 
-	matched := make([]domain.NewsArticle, 0, len(articles))
+	inTitle := make([]domain.NewsArticle, 0, len(articles))
+	inTextOnly := make([]domain.NewsArticle, 0, len(articles))
 	for _, article := range articles {
-		if pattern.MatchString(article.Title) || pattern.MatchString(article.Text) {
-			matched = append(matched, article)
+		switch {
+		case pattern.MatchString(article.Title):
+			inTitle = append(inTitle, article)
+		case pattern.MatchString(article.Text):
+			inTextOnly = append(inTextOnly, article)
 		}
 	}
 
-	if len(matched) > 0 {
+	if matched := append(inTitle, inTextOnly...); len(matched) > 0 {
+		if len(matched) > maxArticles {
+			matched = matched[:maxArticles]
+		}
 		return domain.CryptocurrencyNews{Symbol: symbol, MatchedSymbol: true, Articles: matched}
 	}
 
@@ -74,7 +84,9 @@ func selectForSymbol(symbol string, articles []domain.NewsArticle) domain.Crypto
 }
 
 // GetLatestNews fetches every configured feed concurrently and merges them newest first.
-// A feed that fails is skipped; the call only fails if every feed fails.
+// A feed that fails is skipped; the call only fails if every feed fails. The merged feed is
+// not truncated: the symbol filter needs every article, or a coin covered only in slightly
+// older stories would match a handful of them.
 func (c *CryptoNewsRssClient) GetLatestNews() ([]domain.NewsArticle, error) {
 	results := make([][]domain.NewsArticle, len(feeds))
 	failures := make([]error, len(feeds))
@@ -111,10 +123,6 @@ func (c *CryptoNewsRssClient) GetLatestNews() ([]domain.NewsArticle, error) {
 	sort.SliceStable(articles, func(i, j int) bool {
 		return articles[i].Time > articles[j].Time
 	})
-
-	if len(articles) > maxArticles {
-		articles = articles[:maxArticles]
-	}
 
 	return articles, nil
 }

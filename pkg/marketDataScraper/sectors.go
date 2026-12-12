@@ -71,11 +71,11 @@ func scrapeSectors() ([]domain.Sector, error) {
 			Name:             data[sectorNameIndex].(string),
 			UrlName:          data[sectorUrlNameIndex].(string),
 			NumberOfStocks:   int(data[numberOfStocksIndex].(float64)),
-			MarketCap:        float32(data[marketCapIndex].(float64)),
-			DividendYieldPct: float32(data[dividendYieldIndex].(float64)),
-			PeRatio:          float32(data[peRatioIndex].(float64)),
-			ProfitMarginPct:  float32(data[profitMarginIndex].(float64)),
-			OneYearChangePct: float32(data[oneYearChangeIndex].(float64)),
+			MarketCap:        float64(data[marketCapIndex].(float64)),
+			DividendYieldPct: float64(data[dividendYieldIndex].(float64)),
+			PeRatio:          float64(data[peRatioIndex].(float64)),
+			ProfitMarginPct:  float64(data[profitMarginIndex].(float64)),
+			OneYearChangePct: float64(data[oneYearChangeIndex].(float64)),
 		}
 		sectors = append(sectors, sector)
 	}

@@ -53,7 +53,15 @@ func TestParseForm4(t *testing.T) {
 		t.Errorf("expected Common Stock, got %q", acquired.SecurityType)
 	}
 
+	if acquired.TransactionCode != "M" || acquired.TransactionType == "" {
+		t.Errorf("expected an option exercise (M) with a description, got %q %q", acquired.TransactionCode, acquired.TransactionType)
+	}
+
 	disposed := transactions[1]
+	// A tax withholding is a disposal but not a sale; only the code tells them apart.
+	if disposed.TransactionCode != "F" {
+		t.Errorf("expected tax withholding (F), got %q", disposed.TransactionCode)
+	}
 	if disposed.AcquisitionOrDisposal != "D" {
 		t.Errorf("expected a disposal, got %q", disposed.AcquisitionOrDisposal)
 	}

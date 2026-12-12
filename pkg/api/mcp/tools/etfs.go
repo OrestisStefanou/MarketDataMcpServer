@@ -18,8 +18,8 @@ type EtfSearchResultSchema struct {
 	Symbol       string  `json:"symbol" jsonschema_description:"ETF symbol"`
 	EtfName      string  `json:"etf_name" jsonschema_description:"ETF name"`
 	AssetClass   string  `json:"asset_class" jsonschema_description:"ETF asset class"`
-	Aum          float32 `json:"aum" jsonschema_description:"ETF assets under management"`
-	ExpenseRatio float32 `json:"expense_ratio" jsonschema_description:"ETF annual expense ratio"`
+	Aum          float64 `json:"aum" jsonschema_description:"ETF assets under management"`
+	ExpenseRatio float64 `json:"expense_ratio" jsonschema_description:"ETF annual expense ratio"`
 }
 
 type EtfSearchResultsResponse struct {
@@ -97,11 +97,10 @@ type GetEtfResponse struct {
 	AssetClass       string             `json:"asset_class" jsonschema_description:"ETF asset class"`
 	Category         string             `json:"category" jsonschema_description:"ETF category"`
 	Aum              string             `json:"aum" jsonschema_description:"Assets under management"`
-	Nav              string             `json:"nav" jsonschema_description:"Net asset value"`
 	ExpenseRatio     string             `json:"expense_ratio" jsonschema_description:"Annual expense ratio"`
 	PeRatio          string             `json:"pe_ratio" jsonschema_description:"Price-to-earnings ratio"`
-	Dps              string             `json:"dps" jsonschema_description:"Dividends per share"`
-	DividendYield    string             `json:"dividend_yield" jsonschema_description:"Dividend yield percentage"`
+	Dps              string             `json:"dps" jsonschema_description:"Annual dividend per share over the trailing twelve months, e.g. \"$7.43\" (empty when the fund pays none)"`
+	DividendYield    string             `json:"dividend_yield" jsonschema_description:"Trailing twelve month dividend yield, e.g. \"1.15%\" (empty when the fund pays none)"`
 	PayoutRatio      string             `json:"payout_ratio" jsonschema_description:"Dividend payout ratio"`
 	OneMonthReturn   float64            `json:"one_month_return" jsonschema_description:"One month return percentage"`
 	OneYearReturn    float64            `json:"one_year_return" jsonschema_description:"One year return percentage"`
@@ -154,7 +153,6 @@ func (t *GetEtfTool) HandleGetEtf(ctx context.Context, req mcp.CallToolRequest, 
 		AssetClass:       etf.AssetClass,
 		Category:         etf.Category,
 		Aum:              etf.Aum,
-		Nav:              etf.Nav,
 		ExpenseRatio:     etf.ExpenseRatio,
 		PeRatio:          etf.PeRatio,
 		Dps:              etf.Dps,

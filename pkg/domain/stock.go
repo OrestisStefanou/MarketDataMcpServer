@@ -22,10 +22,10 @@ type StockEstimation struct {
 }
 
 type StockTargetPrc struct {
-	Average float32
-	High    float32
-	Low     float32
-	Median  float32
+	Average float64
+	High    float64
+	Low     float64
+	Median  float64
 }
 
 type StockForecast struct {

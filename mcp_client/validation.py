@@ -1,4 +1,6 @@
 import asyncio
+from datetime import datetime
+
 from fastmcp import Client
 
 # ANSI color codes
@@ -106,8 +108,20 @@ def validate_etf_search(data, limit=None):
     return None
 
 
-def validate_get_etf(data):
-    return validate_fields(data, ["symbol", "description", "asset_class", "aum", "top_holdings"])
+def validate_get_etf(data, pays_dividend=False):
+    err = validate_fields(data, ["symbol", "description", "asset_class", "aum", "top_holdings"])
+    if err:
+        return err
+    if not data["top_holdings"]:
+        return "field 'top_holdings' is empty"
+    # The page serves dividend and yield as one "$7.43 (1.15%)" string. Read under the
+    # old field names, both came back empty for every fund.
+    if pays_dividend:
+        if not str(data.get("dps", "")).startswith("$"):
+            return f"dps {data.get('dps')!r} is not a dollar amount"
+        if not str(data.get("dividend_yield", "")).endswith("%"):
+            return f"dividend_yield {data.get('dividend_yield')!r} is not a percentage"
+    return None
 
 
 def validate_get_super_investors(data):
@@ -132,14 +146,23 @@ def validate_get_super_investor_portfolio(data):
 
 
 def validate_get_market_news(data):
-    # Response format: {'stock_symbol': [...news items...]}
-    if not data:
-        return "empty response"
-    news_list = next(iter(data.values()))
-    if not isinstance(news_list, list):
-        return f"expected a list of news items, got {type(news_list).__name__}"
-    if news_list:
-        return validate_fields(news_list[0], ["url", "title", "source"])
+    err = validate_list_field(data, "news")
+    if err:
+        return err
+    if not data["news"]:
+        return "field 'news' is empty"
+    for item in data["news"]:
+        err = validate_fields(item, ["url", "title", "source", "time"])
+        if err:
+            return err
+        # stockanalysis.com links its own articles by path, which no client can open.
+        if not item["url"].startswith("http"):
+            return f"url {item['url']!r} is not absolute"
+        # Per-stock feeds serve "Dec 11, 2026, 11:03 AM EST"; the tool promises RFC 3339.
+        try:
+            datetime.fromisoformat(item["time"].replace("Z", "+00:00"))
+        except ValueError:
+            return f"time {item['time']!r} is not RFC 3339"
     return None
 
 
@@ -159,13 +182,21 @@ def validate_get_sector_stocks(data, limit=None):
     err = validate_limit(data, "sector_stocks", limit)
     if err:
         return err
-    if data["sector_stocks"]:
-        return validate_fields(data["sector_stocks"][0], ["symbol", "company_name"])
-    return None
+    if not data["sector_stocks"]:
+        return "field 'sector_stocks' is empty"
+    return validate_fields(data["sector_stocks"][0], ["symbol", "company_name"])
 
 
 def validate_get_stock_overview(data):
-    return validate_fields(data, ["symbol", "stock_profile", "stock_financial_ratios"])
+    err = validate_fields(data, ["symbol", "stock_profile", "stock_financial_ratios"])
+    if err:
+        return err
+    profile = data["stock_profile"]
+    if not profile.get("name"):
+        return "stock_profile.name is empty"
+    if "<" in profile.get("description", "") or "&#" in profile.get("description", ""):
+        return "stock_profile.description still contains HTML"
+    return None
 
 
 # An unmatched json tag in the Go structs unmarshals to zero rather than erroring, so a
@@ -173,9 +204,20 @@ def validate_get_stock_overview(data):
 # going concern reports as zero in a quarter it filed at all.
 REQUIRED_NONZERO = {
     "balance_sheets": ["assets", "liabilities", "equity", "current_liabilities", "net_ppe", "retearn"],
-    "income_statements": ["revenue", "gross_profit", "opinc", "netinc", "taxexp", "eps_dil"],
+    "income_statements": ["revenue", "gross_profit", "opinc", "pretax", "netinc", "taxexp", "eps_dil"],
     "cash_flows": ["ncfo", "capex", "net_income_cf", "total_dep_amor_cf"],
 }
+
+# Lines an industry's reporting template genuinely lacks. Banks and REITs present an
+# unclassified balance sheet, banks have no gross profit or operating income, and
+# utilities and REITs have no cost of revenue line. Everything else must still be
+# non-zero, so a broken alias for, say, a bank's liabilities is still caught.
+INDUSTRY_EXEMPT = {
+    "bank": {"current_liabilities", "gross_profit", "opinc", "capex"},
+    "reit": {"current_liabilities", "retearn", "gross_profit", "capex"},
+    "utility": {"gross_profit"},
+}
+SYMBOL_INDUSTRY = {"JPM": "bank", "WELL": "reit", "NEE": "utility"}
 
 
 def validate_get_stock_financials(data, limit=None):
@@ -183,7 +225,9 @@ def validate_get_stock_financials(data, limit=None):
     if err:
         return err
 
+    exempt = INDUSTRY_EXEMPT.get(SYMBOL_INDUSTRY.get(data["symbol"].upper()), set())
     for section, fields in REQUIRED_NONZERO.items():
+        fields = [f for f in fields if f not in exempt]
         statements = data[section]
         if not statements:
             return f"field '{section}' is empty"
@@ -196,6 +240,13 @@ def validate_get_stock_financials(data, limit=None):
                 return f"field '{section}[0]': missing field '{field}'"
             if all(not s.get(field) for s in statements):
                 return f"field '{section}': '{field}' is zero in all {len(statements)} statements"
+
+    # Every template must still balance, which is what catches a liabilities alias that
+    # points at the wrong line.
+    for sheet in data["balance_sheets"]:
+        total = sheet["liabilities"] + sheet["equity"]
+        if abs(total - sheet["assets"]) > 0.001 * abs(sheet["assets"]):
+            return f"{sheet['datekey']}: liabilities + equity = {total:.0f}, assets = {sheet['assets']:.0f}"
     return None
 
 
@@ -302,14 +353,34 @@ def validate_get_insider_transactions(data):
     err = validate_fields(data, ["symbol", "year"])
     if err:
         return err
-    return validate_list_field(data, "insider_transactions")
+    err = validate_list_field(data, "insider_transactions")
+    if err:
+        return err
+    # Without the Form 4 code a gift (G) or tax withholding (F) reads as a sale at $0.
+    for transaction in data["insider_transactions"]:
+        if not transaction.get("transaction_code") or not transaction.get("transaction_type"):
+            return f"transaction without a code: {transaction}"
+    return None
 
 
 def validate_get_company_kpi_metrics(data):
     err = validate_fields(data, ["symbol"])
     if err:
         return err
-    return validate_list_field(data, "kpi_metrics_categories")
+    err = validate_list_field(data, "kpi_metrics_categories")
+    if err:
+        return err
+    if not data["kpi_metrics_categories"]:
+        return "field 'kpi_metrics_categories' is empty"
+    for category in data["kpi_metrics_categories"]:
+        for metric in category["metrics"]:
+            if not metric["title"] or not metric["values"]:
+                return f"metric without a title or values in {category['name']!r}"
+            years = [v["year"] for v in metric["values"]]
+            if len(years) != len(set(years)):
+                # The trailing twelve months column carries a fiscal year label too.
+                return f"duplicate years in {metric['title']!r}: {years}"
+    return None
 
 
 def validate_get_currency_exchange_rate(data, expected_rate=None):
@@ -348,6 +419,8 @@ def validate_get_polymarket_event_odds(data):
 
 STOCK_SYMBOLS = ["MSFT", "VRTX", "JPM", "BRK.B", "CAT", "TSLA", "LIN", "GOOGL", "WELL", "SHEL", "WMT", "NEE"]
 ETF_SYMBOLS = ["VOO", "IEMG", "SLV", "EWJ"]
+# SLV holds silver bullion and pays nothing.
+DIVIDEND_ETFS = {"VOO", "IEMG", "EWJ"}
 TREASURY_MATURITIES = ["3m", "2Y", "5Y", "10Y", "30Y"]
 COMMODITIES = ["CrudeOil", "NaturalGas", "Copper", "Aluminum", "Wheat", "Corn", "Sugar", "Coffee"]
 
@@ -410,7 +483,11 @@ async def main():
 
         # 3. getETF - all ETF symbols
         for symbol in ETF_SYMBOLS:
-            await call_tool("getETF", {"etf_symbol": symbol}, validate_get_etf)
+            await call_tool(
+                "getETF",
+                {"etf_symbol": symbol},
+                lambda data, symbol=symbol: validate_get_etf(data, pays_dividend=symbol in DIVIDEND_ETFS),
+            )
 
         # 4. getSuperInvestors
         super_investors_data = await call_tool("getSuperInvestors", {}, validate_get_super_investors)
@@ -435,15 +512,16 @@ async def main():
         # 8. getSectors
         sectors_data = await call_tool("getSectors", {}, validate_get_sectors)
 
-        # 9. getSectorStocks - use url_name from getSectors result
-        sector_url_name = "technology"
+        # 9. getSectorStocks - every sector getSectors lists
+        sector_url_names = ["technology"]
         if sectors_data and sectors_data.get("sectors"):
-            sector_url_name = sectors_data["sectors"][0]["url_name"]
-        await call_tool(
-            "getSectorStocks",
-            {"url_name": sector_url_name, "limit": 10},
-            lambda data: validate_get_sector_stocks(data, limit=10),
-        )
+            sector_url_names = [sector["url_name"] for sector in sectors_data["sectors"]]
+        for sector_url_name in sector_url_names:
+            await call_tool(
+                "getSectorStocks",
+                {"url_name": sector_url_name, "limit": 10},
+                lambda data: validate_get_sector_stocks(data, limit=10),
+            )
 
         # 10. getStockOverview - all stock symbols
         for symbol in STOCK_SYMBOLS:
@@ -516,6 +594,15 @@ async def main():
             "searchCryptocurrencies",
             {"search_query": "BTC", "limit": 5},
             lambda data: validate_search_cryptocurrencies(data, limit=5, expected_top_id="bitcoin"),
+        )
+
+        # Upstream matches substrings, so Tether ("teTHer") used to rank second for "ETH".
+        await call_tool(
+            "searchCryptocurrencies",
+            {"search_query": "ETH", "limit": 5},
+            lambda data: validate_search_cryptocurrencies(data, limit=5, expected_top_id="ethereum")
+            or ("tether ranked above a prefix match" if any(
+                r["id"] == "tether" for r in data["results"][:2]) else None),
         )
 
         # 17. getCryptocurrencyDataById - use id from searchCryptocurrencies result

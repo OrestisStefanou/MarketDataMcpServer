@@ -39,10 +39,33 @@ func (s *CryptoService) GetCryptocurrencyDataById(id string) (domain.Cryptocurre
 func (s *CryptoService) SearchCryptocurrencies(query string) ([]domain.Cryptocurrency, error) {
 	searchResults, err := s.cryptoDataService.SearchCryptocurrencies(query)
 	if err == nil && len(searchResults) > 0 {
-		return searchResults, nil
+		return rankByMatchQuality(searchResults, query), nil
 	}
 
 	return s.searchCryptocurrenciesLocally(query)
+}
+
+// rankByMatchQuality moves exact matches ahead of prefix matches and prefix matches
+// ahead of substring matches, keeping the upstream market cap order within each tier.
+// Upstream matches substrings, so "ETH" otherwise returns Tether second. Exact id, name
+// and symbol matches share a tier on purpose: splitting them would let a coin whose id
+// squats a ticker outrank the real asset that only matches on symbol.
+func rankByMatchQuality(results []domain.Cryptocurrency, query string) []domain.Cryptocurrency {
+	query = strings.ToLower(strings.TrimSpace(query))
+	tier := func(c domain.Cryptocurrency) int {
+		id, name, symbol := strings.ToLower(c.Id), strings.ToLower(c.Name), strings.ToLower(c.Symbol)
+		switch {
+		case id == query || name == query || symbol == query:
+			return 0
+		case strings.HasPrefix(id, query) || strings.HasPrefix(name, query) || strings.HasPrefix(symbol, query):
+			return 1
+		default:
+			return 2
+		}
+	}
+	ranked := append([]domain.Cryptocurrency(nil), results...)
+	sort.SliceStable(ranked, func(i, j int) bool { return tier(ranked[i]) < tier(ranked[j]) })
+	return ranked
 }
 
 // searchCryptocurrenciesLocally ranks every match rather than returning the first exact

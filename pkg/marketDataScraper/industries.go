@@ -67,33 +67,33 @@ func scrapeIndustries() ([]domain.Industry, error) {
 		oneYearChangeIndex := int(industryData["ch1y"].(float64))
 
 		// peRatio and dividendYield are handled differently because they could be missing from the industryData map
-		var peRatio float32
+		var peRatio float64
 		peRatioIndex, ok := industryData["peRatio"]
 		if !ok {
 			peRatio = 0
 		} else {
 			peRatioIndexInt := int(peRatioIndex.(float64))
-			peRatio = float32(data[peRatioIndexInt].(float64))
+			peRatio = float64(data[peRatioIndexInt].(float64))
 		}
 
-		var dividendYield float32
+		var dividendYield float64
 		dividendYieldIndex, ok := industryData["dividendYield"]
 		if !ok {
 			dividendYield = 0
 		} else {
 			dividendYieldIndexInt := int(dividendYieldIndex.(float64))
-			dividendYield = float32(data[dividendYieldIndexInt].(float64))
+			dividendYield = float64(data[dividendYieldIndexInt].(float64))
 		}
 
 		industry := domain.Industry{
 			Name:             data[industryNameIndex].(string),
 			UrlName:          data[industryUrlNameIndex].(string),
 			NumberOfStocks:   int(data[numberOfStocksIndex].(float64)),
-			MarketCap:        float32(data[marketCapIndex].(float64)),
+			MarketCap:        float64(data[marketCapIndex].(float64)),
 			DividendYieldPct: dividendYield,
 			PeRatio:          peRatio,
-			ProfitMarginPct:  float32(data[profitMarginIndex].(float64)),
-			OneYearChangePct: float32(data[oneYearChangeIndex].(float64)),
+			ProfitMarginPct:  float64(data[profitMarginIndex].(float64)),
+			OneYearChangePct: float64(data[oneYearChangeIndex].(float64)),
 		}
 		industries = append(industries, industry)
 	}

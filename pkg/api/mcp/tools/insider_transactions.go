@@ -20,9 +20,11 @@ type InsiderTransaction struct {
 	Executive             string  `json:"executive"`
 	ExecutiveTitle        string  `json:"executive_title"`
 	SecurityType          string  `json:"security_type"`
-	AcquisitionOrDisposal string  `json:"acquisition_or_disposal"`
+	TransactionCode       string  `json:"transaction_code" jsonschema_description:"SEC Form 4 transaction code, e.g. P (purchase), S (sale), G (gift), F (shares withheld for tax), M (option exercise), A (grant)"`
+	TransactionType       string  `json:"transaction_type" jsonschema_description:"Plain-language meaning of transaction_code. Only P and S are open-market trades"`
+	AcquisitionOrDisposal string  `json:"acquisition_or_disposal" jsonschema_description:"A for acquired, D for disposed"`
 	Shares                float64 `json:"shares"`
-	SharePrice            float64 `json:"share_price"`
+	SharePrice            float64 `json:"share_price" jsonschema_description:"Price per share. Zero for transactions with no price, such as gifts, grants and option exercises reported on the derivative table"`
 }
 
 type GetInsiderTransactionsResponse struct {
@@ -86,6 +88,8 @@ func (t *GetInsiderTransactionsTool) HandleGetInsiderTransactions(ctx context.Co
 			Executive:             transaction.Executive,
 			ExecutiveTitle:        transaction.ExecutiveTitle,
 			SecurityType:          transaction.SecurityType,
+			TransactionCode:       transaction.TransactionCode,
+			TransactionType:       transaction.TransactionType,
 			AcquisitionOrDisposal: transaction.AcquisitionOrDisposal,
 			Shares:                transaction.Shares,
 			SharePrice:            transaction.SharePrice,

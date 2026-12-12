@@ -68,7 +68,7 @@ func scrapeIndustryStocks(industry string) ([]domain.IndustryStock, error) {
 		stock := domain.IndustryStock{
 			Symbol:      data[stockSymbolIndex].(string),
 			CompanyName: data[stockCompanyNameIndex].(string),
-			MarketCap:   float32(data[stockMarketCapIndex].(float64)),
+			MarketCap:   float64(data[stockMarketCapIndex].(float64)),
 		}
 		stocks = append(stocks, stock)
 	}

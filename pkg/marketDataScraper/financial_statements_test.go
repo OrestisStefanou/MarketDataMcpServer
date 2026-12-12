@@ -134,6 +134,52 @@ func TestAccountingIdentities(t *testing.T) {
 	}
 }
 
+// Banks, REITs and utilities report on industry templates whose line items
+// carry a suffix (liabilitiesBank, totalLiabilitiesRE, operatingIncomeUti).
+// Without the aliases their headline fields read zero.
+func TestIndustryTemplatesAreMapped(t *testing.T) {
+	requireNetwork(t)
+
+	cases := []struct {
+		symbol string
+		// Banks have no operating income line.
+		wantOpinc bool
+	}{
+		{"jpm", false},
+		{"well", true},
+		{"nee", true},
+	}
+	for _, c := range cases {
+		t.Run(c.symbol, func(t *testing.T) {
+			bs, err := scrapeBalanceSheets(c.symbol)
+			if err != nil {
+				t.Fatal(err)
+			}
+			is, err := scrapeIncomeStatements(c.symbol)
+			if err != nil {
+				t.Fatal(err)
+			}
+			b, i := bs[0], is[0]
+
+			if b.Liabilities == 0 {
+				t.Error("liabilities is zero")
+			}
+			if !approxEqual(b.Liabilities+b.Equity, b.Assets) {
+				t.Errorf("liabilities + equity: got %.0f, want assets %.0f", b.Liabilities+b.Equity, b.Assets)
+			}
+			if i.Revenue == 0 {
+				t.Error("revenue is zero")
+			}
+			if i.Pretax == 0 {
+				t.Error("pretax income is zero")
+			}
+			if c.wantOpinc && i.Opinc == 0 {
+				t.Error("operating income is zero")
+			}
+		})
+	}
+}
+
 // Margins and yields are served as fractions (0.49 = 49%), which the schema
 // descriptions promise. A vendor switch to percentages would silently inflate
 // every margin by 100x.
@@ -164,7 +210,7 @@ func TestMissingFinancialDataIsAnError(t *testing.T) {
 	requireNetwork(t)
 
 	// /financials/ serves the "overview" statement, which carries no financialData.
-	_, err := scrapeFinancialStatementData("https://stockanalysis.com/stocks/ftnt/financials/__data.json?p=quarterly")
+	_, err := scrapeFinancialStatementData("https://stockanalysis.com/stocks/ftnt/financials/__data.json?p=quarterly", nil)
 	if err == nil {
 		t.Fatal("expected an error for a payload with no financialData")
 	}
