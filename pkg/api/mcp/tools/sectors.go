@@ -11,17 +11,17 @@ type SectorSchema struct {
 	Name             string  `json:"name" jsonschema_description:"Sector name"`
 	UrlName          string  `json:"url_name" jsonschema_description:"Used for internal purposes"`
 	NumberOfStocks   int     `json:"number_of_stocks" jsonschema_description:"Number of stocks in the sector"`
-	MarketCap        float32 `json:"market_cap" jsonschema_description:"Market cap of the secotr"`
-	DividendYieldPct float32 `json:"dividend_yield_pct" jsonschema_description:"Dividend yield percentage of the sector"`
-	PeRatio          float32 `json:"pe_ratio" jsonschema_description:"PE ratio of the sector"`
-	ProfitMarginPct  float32 `json:"profit_margin_pct" jsonschema_description:"Profit margin percentage of the sector"`
-	OneYearChangePct float32 `json:"one_year_change_pct" jsonschema_description:"One year price change percentage of the sector"`
+	MarketCap        float64 `json:"market_cap" jsonschema_description:"Market cap of the secotr"`
+	DividendYieldPct float64 `json:"dividend_yield_pct" jsonschema_description:"Dividend yield percentage of the sector"`
+	PeRatio          float64 `json:"pe_ratio" jsonschema_description:"PE ratio of the sector"`
+	ProfitMarginPct  float64 `json:"profit_margin_pct" jsonschema_description:"Profit margin percentage of the sector"`
+	OneYearChangePct float64 `json:"one_year_change_pct" jsonschema_description:"One year price change percentage of the sector"`
 }
 
 type SectorStockSchema struct {
 	Symbol      string  `json:"symbol" jsonschema_description:"Stock symbol"`
 	CompanyName string  `json:"company_name" jsonschema_description:"Company name of the stock"`
-	MarketCap   float32 `json:"market_cap" jsonschema_description:"Market cap of the stock"`
+	MarketCap   float64 `json:"market_cap" jsonschema_description:"Market cap of the stock"`
 }
 
 type SectorsService interface {

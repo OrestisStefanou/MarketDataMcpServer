@@ -45,8 +45,8 @@ func scrapeEtfs() ([]domain.Etf, error) {
 			Symbol:       etfData.S,
 			Name:         etfData.N,
 			AssetClass:   etfData.AssetClass,
-			Aum:          float32(etfData.AUM),
-			ExpenseRatio: float32(etfData.ExpenseRatio),
+			Aum:          float64(etfData.AUM),
+			ExpenseRatio: float64(etfData.ExpenseRatio),
 		}
 		etfs = append(etfs, etf)
 	}

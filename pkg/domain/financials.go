@@ -34,40 +34,34 @@ type BalanceSheet struct {
 	Debtnc                              float64 `json:"debtnc"`
 	CapitalLeases                       float64 `json:"capitalLeases"`
 	Otherliabilitiesnoncurrent          float64 `json:"otherliabilitiesnoncurrent"`
-	TotalLongTermLiabilities            float64 `json:"balance_sheet_total_long_term_liabilities"`
 	Liabilities                         float64 `json:"liabilities"`
 	CommonStock                         float64 `json:"commonStock"`
 	AdditionalPaidInCapital             float64 `json:"additionalPaidInCapital"`
 	Retearn                             float64 `json:"retearn"`
 	TreasuryStock                       float64 `json:"treasuryStock"`
-	PreferredStock                      float64 `json:"balance_sheet_preferred_stock"`
-	AccumulatedOtherComprehensiveIncome float64 `json:"balance_sheet_accumulated_other_comprehensive_income"`
+	PreferredStock                      float64 `json:"preferredRedeemable"`
+	AccumulatedOtherComprehensiveIncome float64 `json:"otherEquity"`
 	TotalCommonEquity                   float64 `json:"totalCommonEquity"`
-	MinorityInterest                    float64 `json:"minorityinterestbs"`
+	MinorityInterest                    float64 `json:"minorityInterestBS"`
 	Equity                              float64 `json:"equity"`
 	Liabilitiesequity                   float64 `json:"liabilitiesequity"`
 	Debt                                float64 `json:"debt"`
-	Netcash                             float64 `json:"netCash"`
-	Netcashpershare                     float64 `json:"netCashPerShare"`
+	Netcash                             float64 `json:"netcash"`
+	Netcashpershare                     float64 `json:"netcashpershare"`
 	BookValue                           float64 `json:"bookValue"`
 	Bvps                                float64 `json:"bvps"`
 	TangibleBookValue                   float64 `json:"tangibleBookValue"`
 	TangibleBookValuePerShare           float64 `json:"tangibleBookValuePerShare"`
 	GrossLoans                          float64 `json:"grossLoans"`
 	AllowanceForLoanLosses              float64 `json:"allowanceForLoanLosses"`
-	NetLoans                            float64 `json:"netloans"`
+	NetLoans                            float64 `json:"netLoans"`
 	TotalDeposits                       float64 `json:"totalDeposits"`
 	InterestBearingDeposits             float64 `json:"interestBearingDeposits"`
 	NoninterestBearingDeposits          float64 `json:"nonInterestBearingDeposits"`
-	SecuritiesAndInvestments            float64 `json:"balance_sheet_securities_and_investments"`
-	TradingAssets                       float64 `json:"balance_sheet_trading_assets"`
-	TradingLiabilities                  float64 `json:"balance_sheet_trading_liabilities"`
-	ShortTermBorrowings                 float64 `json:"balance_sheet_short_term_borrowings"`
-	InterbankBorrowing                  float64 `json:"balance_sheet_short_term_interbank_borrowing_and_repurchase_agreements"`
-	InterbankLending                    float64 `json:"balance_sheet_short_term_interbank_lending_and_reverse_repurchase_agreements"`
-	OtherNonEarningAssets               float64 `json:"balance_sheet_other_non_earning_assets"`
-	AccruedInterestAndReceivables       float64 `json:"balance_sheet_accrued_interest_and_accounts_receivable"`
-	OtherLiabilities                    float64 `json:"balance_sheet_other_liabilities"`
+	SecuritiesAndInvestments            float64 `json:"totalInvestment"`
+	TradingAssets                       float64 `json:"tradingAssetSecurities"`
+	ShortTermBorrowings                 float64 `json:"shortTermDebtBank"`
+	AccruedInterestAndReceivables       float64 `json:"accruedInterestReceivables"`
 }
 
 type CashFlow struct {
@@ -80,8 +74,7 @@ type CashFlow struct {
 	ChangeAR                          float64 `json:"changeAR"`
 	ChangeInventory                   float64 `json:"changeInventory"`
 	ChangeAP                          float64 `json:"changeAP"`
-	ChangeAccruedExpenses             float64 `json:"cash_flow_statement_changes_in_accrued_expenses"`
-	ChangeIncomeTaxesPayable          float64 `json:"cash_flow_statement_changes_in_income_taxes_payable"`
+	ChangeIncomeTaxesPayable          float64 `json:"changeIncomeTax"`
 	ChangeUnearnedRev                 float64 `json:"changeUnearnedRev"`
 	ChangeOtherNetOperAssets          float64 `json:"changeOtherNetOperAssets"`
 	OtherOperating                    float64 `json:"otheroperating"`
@@ -89,17 +82,20 @@ type CashFlow struct {
 	Capex                             float64 `json:"capex"`
 	SaleOfPPE                         float64 `json:"saleofpropertyplantandequipment"`
 	CashAcquisition                   float64 `json:"cashAcquisition"`
-	ProceedsFromDivestments           float64 `json:"cash_flow_statement_proceeds_from_business_divestments"`
+	ProceedsFromDivestments           float64 `json:"divestitures"`
 	InvestInSecurities                float64 `json:"investInSecurities"`
-	SaleOfInvestments                 float64 `json:"cash_flow_statement_proceeds_from_sale_of_investments"`
 	OtherInvesting                    float64 `json:"otherinvesting"`
 	Ncfi                              float64 `json:"ncfi"`
 	DebtIssuedShortTerm               float64 `json:"debtissuedshortterm"`
 	DebtIssuedLongTerm                float64 `json:"debtissuedlongterm"`
 	DebtRepaidShortTerm               float64 `json:"debtrepaidshortterm"`
 	DebtRepaidLongTerm                float64 `json:"debtrepaidlongterm"`
-	NetDebtIssuedShortTerm            float64 `json:"netdebtissuedshortterm"`
-	NetDebtIssuedLongTerm             float64 `json:"netdebtissuedlongterm"`
+	DebtIssuedTotal                   float64 `json:"debtIssuedTotal"`
+	DebtRepaidTotal                   float64 `json:"debtRepaidTotal"`
+	NetDebtIssued                     float64 `json:"netDebtIssued"`
+	ChangeWorkingCapital              float64 `json:"changeWorkingCapital"`
+	CashInterestPaid                  float64 `json:"cashInterestPaid"`
+	CashTaxesPaid                     float64 `json:"cashTaxesPaid"`
 	CommonIssued                      float64 `json:"commonissued"`
 	CommonRepurchased                 float64 `json:"commonrepurchased"`
 	NetStockIssued                    float64 `json:"netstockissued"`
@@ -117,66 +113,61 @@ type CashFlow struct {
 	LeveredFCF                        float64 `json:"leveredFCF"`
 	UnleveredFCF                      float64 `json:"unleveredFCF"`
 	ProvisionForCreditLosses          float64 `json:"provisionForCreditLosses"`
-	NetChangeInDeposits               float64 `json:"cash_flow_statement_net_change_in_deposits"`
-	NetChangeInLoansHeldForInvestment float64 `json:"cash_flow_statement_net_change_in_loans_held_for_investment"`
-	NetChangeInLoansHeldForSale       float64 `json:"cash_flow_statement_net_change_in_loans_held_for_sale"`
-	NetChangeInSecurities             float64 `json:"cash_flow_statement_net_change_in_securities_and_investments"`
+	NetChangeInDeposits               float64 `json:"changeInDepositAccount"`
+	NetChangeInLoansHeldForInvestment float64 `json:"investLoansCF"`
+	NetChangeInLoansHeldForSale       float64 `json:"loansCF"`
+	NetChangeInSecurities             float64 `json:"investInSecuritiesBank"`
 	ChangeInTradingAssets             float64 `json:"changeInTradingAssets"`
-	ChangeInTradingLiabilities        float64 `json:"cash_flow_statement_changes_in_trading_liabilities"`
-	ChangeInSecuritiesBorrowed        float64 `json:"cash_flow_statement_changes_in_securities_borrowed"`
-	ChangeInAccruedInterestReceivable float64 `json:"cash_flow_statement_changes_in_accrued_interest_and_accounts_receivable"`
-	NetChangeInInterbankBorrowing     float64 `json:"cash_flow_statement_net_change_in_short_term_interbank_borrowing_and_repurchase_agreements"`
-	NetChangeInInterbankLending       float64 `json:"cash_flow_statement_net_change_in_short_term_interbank_lending_and_reverse_repurchase_agreements"`
+	ChangeInAccruedInterestReceivable float64 `json:"accruedInterestReceivableBank"`
 }
 
 type IncomeStatement struct {
-	Datekey                     string  `json:"datekey"`
-	FiscalYear                  string  `json:"fiscalYear"`
-	FiscalQuarter               string  `json:"fiscalQuarter"`
-	Revenue                     float64 `json:"revenue"`
-	Cor                         float64 `json:"cor"`
-	Gp                          float64 `json:"gp"`
-	Sgna                        float64 `json:"sgna"`
-	Rnd                         float64 `json:"rnd"`
-	OtherOpex                   float64 `json:"otheropex"`
-	Opex                        float64 `json:"opex"`
-	Opinc                       float64 `json:"opinc"`
-	InterestExpense             float64 `json:"interestExpense"`
-	InterestIncome              float64 `json:"interestIncome"`
-	OtherNonOperating           float64 `json:"otherNonOperating"`
-	TotalNonOperating           float64 `json:"totalNonOperatingIncome"`
-	Pretax                      float64 `json:"pretax"`
-	Taxexp                      float64 `json:"taxexp"`
-	EarningsDiscontinued        float64 `json:"earningsDiscontinued"`
-	MinorityInterest            float64 `json:"minorityInterest"`
-	Netinc                      float64 `json:"netinc"`
-	NetincCompany               float64 `json:"netinccmn"`
-	PreferredDividends          float64 `json:"income_statement_net_income_attributable_to_preferred_dividends"`
-	SharesBasic                 float64 `json:"sharesBasic"`
-	SharesDiluted               float64 `json:"sharesDiluted"`
-	EpsBasic                    float64 `json:"epsBasic"`
-	EpsDil                      float64 `json:"epsdil"`
-	Dps                         float64 `json:"dps"`
-	Fcf                         float64 `json:"fcf"`
-	Fcfps                       float64 `json:"fcfps"`
-	GrossMargin                 float64 `json:"grossMargin"`
-	OperatingMargin             float64 `json:"operatingMargin"`
-	ProfitMargin                float64 `json:"profitMargin"`
-	FcfMargin                   float64 `json:"fcfMargin"`
-	Taxrate                     float64 `json:"taxrate"`
-	Ebitda                      float64 `json:"ebitda"`
-	EbitdaMargin                float64 `json:"ebitdaMargin"`
-	Ebit                        float64 `json:"ebit"`
-	EbitMargin                  float64 `json:"ebitMargin"`
-	DepAmor                     float64 `json:"income_statement_depreciation_and_amortization_expenses"`
-	NetInterestIncomeBank       float64 `json:"netInterestIncomeBank"`
-	RevenuesBeforeLoanLosses    float64 `json:"revenuesbeforeloanlosses"`
-	LoanLosses                  float64 `json:"loanlosses"`
-	CompensationExpenses        float64 `json:"income_statement_compensation_expenses"`
-	TotalNonInterestExpense     float64 `json:"income_statement_total_non_interest_expense"`
-	OtherNonInterestExpenses    float64 `json:"income_statement_other_non_interest_expenses"`
-	NonInterestIncomeGrowthBank float64 `json:"nonInterestIncomeGrowthBank"`
-	ExplorationExpenses         float64 `json:"exploration_expenses"`
+	Datekey                  string  `json:"datekey"`
+	FiscalYear               string  `json:"fiscalYear"`
+	FiscalQuarter            string  `json:"fiscalQuarter"`
+	Revenue                  float64 `json:"revenue"`
+	Cor                      float64 `json:"cor"`
+	Gp                       float64 `json:"gp"`
+	Sgna                     float64 `json:"sgna"`
+	Rnd                      float64 `json:"rnd"`
+	OtherOpex                float64 `json:"otheropex"`
+	Opex                     float64 `json:"opex"`
+	Opinc                    float64 `json:"opinc"`
+	InterestExpense          float64 `json:"interestExpense"`
+	InterestIncome           float64 `json:"interestIncome"`
+	OtherNonOperating        float64 `json:"otherNonOperating"`
+	TotalNonOperating        float64 `json:"totalNonOperatingIncome"`
+	Pretax                   float64 `json:"pretax"`
+	Taxexp                   float64 `json:"taxexp"`
+	EarningsDiscontinued     float64 `json:"earningsDiscontinued"`
+	MinorityInterest         float64 `json:"minorityInterest"`
+	Netinc                   float64 `json:"netinc"`
+	NetincCompany            float64 `json:"netinccmn"`
+	PreferredDividends       float64 `json:"preferredDividendsOther"`
+	SharesBasic              float64 `json:"sharesBasic"`
+	SharesDiluted            float64 `json:"sharesDiluted"`
+	EpsBasic                 float64 `json:"epsBasic"`
+	EpsDil                   float64 `json:"epsdil"`
+	Dps                      float64 `json:"dps"`
+	Fcf                      float64 `json:"fcf"`
+	Fcfps                    float64 `json:"fcfps"`
+	GrossMargin              float64 `json:"grossMargin"`
+	OperatingMargin          float64 `json:"operatingMargin"`
+	ProfitMargin             float64 `json:"profitMargin"`
+	FcfMargin                float64 `json:"fcfMargin"`
+	Taxrate                  float64 `json:"taxrate"`
+	Ebitda                   float64 `json:"ebitda"`
+	EbitdaMargin             float64 `json:"ebitdaMargin"`
+	Ebit                     float64 `json:"ebit"`
+	EbitMargin               float64 `json:"ebitMargin"`
+	DepAmor                  float64 `json:"depAmorEbitda"`
+	NetInterestIncomeBank    float64 `json:"netInterestIncomeBank"`
+	RevenuesBeforeLoanLosses float64 `json:"revenuesBeforeLoanLosses"`
+	LoanLosses               float64 `json:"loanLosses"`
+	CompensationExpenses     float64 `json:"salariesBenefits"`
+	TotalNonInterestExpense  float64 `json:"nonInterestExpenseBank"`
+	OtherNonInterestExpenses float64 `json:"otherNonInterestExpenseBank"`
+	NonInterestIncomeBank    float64 `json:"nonInterestIncomeBank"`
 }
 
 type FinancialRatios struct {

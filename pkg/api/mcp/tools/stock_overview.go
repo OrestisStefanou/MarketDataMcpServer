@@ -43,10 +43,10 @@ type StockEstimationSchema struct {
 }
 
 type StockTargetPrcSchema struct {
-	Average float32 `json:"average" jsonschema_description:"Average target price(zero value means we don't have estimation)"`
-	High    float32 `json:"high" jsonschema_description:"Highest target price(zero value means we don't have estimation)"`
-	Low     float32 `json:"low" jsonschema_description:"Lowest target price(zero value means we don't have estimation)"`
-	Median  float32 `json:"median" jsonschema_description:"Median target price(zero value means we don't have estimation)"`
+	Average float64 `json:"average" jsonschema_description:"Average target price(zero value means we don't have estimation)"`
+	High    float64 `json:"high" jsonschema_description:"Highest target price(zero value means we don't have estimation)"`
+	Low     float64 `json:"low" jsonschema_description:"Lowest target price(zero value means we don't have estimation)"`
+	Median  float64 `json:"median" jsonschema_description:"Median target price(zero value means we don't have estimation)"`
 }
 
 type StockForecastSchema struct {

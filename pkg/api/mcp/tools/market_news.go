@@ -14,11 +14,11 @@ type MarketNewsService interface {
 
 type NewsArticleSchema struct {
 	Url    string `json:"url" jsonschema_description:"News article URL"`
-	Image  string `json:"image" jsonschema_description:"News article image URL"`
+	Image  string `json:"image" jsonschema_description:"News article image URL (empty when the article has none)"`
 	Title  string `json:"title" jsonschema_description:"News article title"`
 	Text   string `json:"text" jsonschema_description:"News article text content"`
-	Source string `json:"source" jsonschema_description:"News article source"`
-	Time   string `json:"time" jsonschema_description:"News article publication time"`
+	Source string `json:"source" jsonschema_description:"Publisher of the article"`
+	Time   string `json:"time" jsonschema_description:"Publication time in RFC 3339, UTC"`
 }
 
 type GetMarketNewsRequest struct {
@@ -26,7 +26,7 @@ type GetMarketNewsRequest struct {
 }
 
 type GetMarketNewsResponse struct {
-	News []NewsArticleSchema `json:"stock_symbol,omitempty" jsonschema_description:"A list of market news articles"`
+	News []NewsArticleSchema `json:"news" jsonschema_description:"A list of market news articles, newest first"`
 }
 
 type GetMarketNewsTool struct {

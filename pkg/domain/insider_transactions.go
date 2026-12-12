@@ -20,6 +20,8 @@ type InsiderTransaction struct {
 	Executive             string
 	ExecutiveTitle        string
 	SecurityType          string
+	TransactionCode       string
+	TransactionType       string
 	AcquisitionOrDisposal string
 	Shares                float64
 	SharePrice            float64

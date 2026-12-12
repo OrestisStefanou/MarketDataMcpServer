@@ -1,84 +1,69 @@
 package marketDataScraper
 
 import (
-	"encoding/json"
 	"fmt"
-	"io"
 	"market_data_mcp_server/pkg/domain"
-	"net/http"
 )
 
 func scrapeSectorStocks(sector string) ([]domain.SectorStock, error) {
-	url := fmt.Sprintf("https://stockanalysis.com/stocks/sector/%s/__data.json", sector)
-	resp, err := http.Get(url)
+	nodes, err := fetchSvelteNodes(fmt.Sprintf("%s/stocks/sector/%s/__data.json", stockAnalysisBaseUrl, sector))
 	if err != nil {
-		return []domain.SectorStock{}, err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
+	page, err := svelteNode(nodes, 2)
 	if err != nil {
-		return []domain.SectorStock{}, err
+		return nil, err
 	}
 
-	var rawData map[string]interface{}
-	if err := json.Unmarshal(body, &rawData); err != nil {
-		return []domain.SectorStock{}, err
+	// The screener table is {columns: ["s", "n", "marketCap", ...], rows: [[...], ...]}.
+	table := mapField(page, "data")
+	columns := sliceField(table, "columns")
+	rows := sliceField(table, "rows")
+	if columns == nil || rows == nil {
+		return nil, fmt.Errorf("unexpected payload: sector %q has no stock table", sector)
 	}
 
-	// Extract "nodes" from rawData
-	nodes, ok := rawData["nodes"].([]interface{})
-	if !ok || len(nodes) < 2 {
-		return []domain.SectorStock{}, fmt.Errorf("unexpected structure in 'nodes'")
+	col := make(map[string]int, len(columns))
+	for i, c := range columns {
+		if name, ok := c.(string); ok {
+			col[name] = i
+		}
 	}
-
-	// Access the second element in "nodes" which contains the data we are interested in
-	nodeData, ok := nodes[2].(map[string]interface{})
-	if !ok {
-		return []domain.SectorStock{}, fmt.Errorf("unexpected structure in 'nodes[1]'")
+	symbolCol, okSymbol := col["s"]
+	nameCol, okName := col["n"]
+	if !okSymbol || !okName {
+		return nil, fmt.Errorf("unexpected payload: sector table lacks symbol or name column (columns %v)", columns)
 	}
+	marketCapCol, hasMarketCap := col["marketCap"]
 
-	data, ok := nodeData["data"].([]interface{})
-	if !ok {
-		return []domain.SectorStock{}, fmt.Errorf("unexpected structure in 'data'")
-	}
-
-	dataMap, ok := data[0].(map[string]interface{})
-	if !ok {
-		return []domain.SectorStock{}, fmt.Errorf("unexpected structure in 'data[0]'")
-	}
-
-	stocksArrayDataIndex, ok := dataMap["data"].(float64)
-	if !ok {
-		return []domain.SectorStock{}, fmt.Errorf("unexpected structure for 'data'")
-	}
-
-	stocksDataIndicesArray := data[int(stocksArrayDataIndex)].([]interface{})
-	if !ok {
-		return []domain.SectorStock{}, fmt.Errorf("unexpected structure for 'data[stocksArrayDataIndex]'")
-	}
-
-	stocks := make([]domain.SectorStock, 0, len(stocksDataIndicesArray))
-	for i := 0; i < len(stocksDataIndicesArray); i++ {
-		stockDataIndex := int(stocksDataIndicesArray[i].(float64))
-		stockData := data[stockDataIndex].(map[string]interface{})
-		stockSymbolIndex := int(stockData["s"].(float64))
-		stockCompanyNameIndex := int(stockData["n"].(float64))
-
-		var marketCap float32
-		stockMarketCapIndex, ok := stockData["marketCap"].(float64)
+	stocks := make([]domain.SectorStock, 0, len(rows))
+	for _, r := range rows {
+		row, ok := r.([]interface{})
 		if !ok {
-			// Do nothing in this case since there are times that this fied doesn't exist
-		} else {
-			marketCap = float32(data[int(stockMarketCapIndex)].(float64))
+			continue
 		}
-		stock := domain.SectorStock{
-			Symbol:      data[stockSymbolIndex].(string),
-			CompanyName: data[stockCompanyNameIndex].(string),
+		cell := func(i int) interface{} {
+			if i < len(row) {
+				return row[i]
+			}
+			return nil
+		}
+		symbol, _ := cell(symbolCol).(string)
+		if symbol == "" {
+			continue
+		}
+		name, _ := cell(nameCol).(string)
+		var marketCap float64
+		if hasMarketCap {
+			if v, ok := cell(marketCapCol).(float64); ok {
+				marketCap = float64(v)
+			}
+		}
+		stocks = append(stocks, domain.SectorStock{
+			Symbol:      symbol,
+			CompanyName: name,
 			MarketCap:   marketCap,
-		}
-		stocks = append(stocks, stock)
+		})
 	}
-
 	return stocks, nil
 }

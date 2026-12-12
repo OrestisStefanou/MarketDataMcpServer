@@ -64,6 +64,21 @@ func TestSelectForSymbolMarksAMatch(t *testing.T) {
 	}
 }
 
+func TestSelectForSymbolPutsHeadlineMatchesFirst(t *testing.T) {
+	articles := []domain.NewsArticle{
+		{Title: "Bitcoin ETF launches", Text: "also moves ETH", Time: "2026-12-12T10:00:00Z"},
+		{Title: "Ethereum upgrade ships", Text: "validators", Time: "2026-12-11T10:00:00Z"},
+	}
+
+	news := selectForSymbol("ETH", articles)
+	if len(news.Articles) != 2 {
+		t.Fatalf("expected both articles, got %d", len(news.Articles))
+	}
+	if news.Articles[0].Title != "Ethereum upgrade ships" {
+		t.Errorf("expected the headline match first, got %q", news.Articles[0].Title)
+	}
+}
+
 // When nothing matches we return general crypto news, and MatchedSymbol is what stops that
 // from being reported as coverage of the requested coin.
 func TestSelectForSymbolFallsBackAndSaysSo(t *testing.T) {

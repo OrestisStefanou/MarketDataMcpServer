@@ -4,122 +4,112 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"market_data_mcp_server/pkg/domain"
-	"net/http"
 )
 
-func scrapeFinancialStatementData(url string) ([]map[string]interface{}, error) {
-	resp, err := http.Get(url)
+// scrapeFinancialStatementData returns one record per period, keyed by the
+// payload's field ids. aliases fills a field the payload leaves empty from the
+// first of its listed alternatives that has a value.
+func scrapeFinancialStatementData(url string, aliases map[string][]string) ([]map[string]interface{}, error) {
+	nodes, err := fetchSvelteNodes(url)
 	if err != nil {
-		return []map[string]interface{}{}, err
+		return nil, err
 	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
+	page, err := svelteNode(nodes, 2)
 	if err != nil {
-		return []map[string]interface{}{}, err
+		return nil, err
+	}
+	financialData := mapField(page, "financialData")
+	if financialData == nil {
+		return nil, errors.New("no financial data in response")
 	}
 
-	var rawData map[string]interface{}
-	if err := json.Unmarshal(body, &rawData); err != nil {
-		return []map[string]interface{}{}, err
+	periods := len(sliceField(financialData, "datekey"))
+	records := make([]map[string]interface{}, periods)
+	for i := range records {
+		records[i] = make(map[string]interface{}, len(financialData))
 	}
-
-	// Extract "nodes" from rawData
-	nodes, ok := rawData["nodes"].([]interface{})
-	if !ok || len(nodes) < 3 {
-		return []map[string]interface{}{}, errors.New("unexpected structure in 'nodes'")
-	}
-
-	// Access the second element in "nodes" which contains the data we are interested in
-	nodeData, ok := nodes[2].(map[string]interface{})
-	if !ok {
-		return []map[string]interface{}{}, errors.New("unexpected structure in 'nodes[2]'")
-	}
-
-	data, ok := nodeData["data"].([]interface{})
-	if !ok {
-		return []map[string]interface{}{}, errors.New("unexpected structure in 'data'")
-	}
-
-	if len(data) == 0 {
-		return []map[string]interface{}{}, errors.New("empty 'data' array")
-	}
-
-	dataMap, ok := data[0].(map[string]interface{})
-	if !ok {
-		return []map[string]interface{}{}, errors.New("unexpected structure in 'data[0]'")
-	}
-
-	financialDataIndex, ok := dataMap["financialData"].(float64)
-	if !ok {
-		return []map[string]interface{}{}, errors.New("unexpected structure for 'financialData'")
-	}
-
-	// The payload uses -1 as a sentinel for an absent value, so the index is not
-	// guaranteed to point anywhere inside data.
-	if financialDataIndex < 0 || int(financialDataIndex) >= len(data) {
-		return []map[string]interface{}{}, fmt.Errorf("no financial data in response (financialData index %d)", int(financialDataIndex))
-	}
-
-	// Retrieve data map at financial data index
-	statementDataMap, ok := data[int(financialDataIndex)].(map[string]interface{})
-	if !ok {
-		return []map[string]interface{}{}, errors.New("unexpected structure in balance sheet data map")
-	}
-
-	statement_data := make(map[string][]interface{})
-	for field, fieldIndex := range statementDataMap {
-		fieldIndexFloat, ok := fieldIndex.(float64)
-		if !ok {
-			return []map[string]interface{}{}, errors.New("unexpected index type in fieldIndex")
-		}
-		// If index is out of bounds, we just skip it or keep it as is?
-		// Looking at kpis.go, they check if idx > 0 && idx < len(dataArray)
-		if fieldIndexFloat < 0 || int(fieldIndexFloat) >= len(data) {
-			continue
-		}
-		indices, ok := data[int(fieldIndexFloat)].([]interface{})
+	for field, raw := range financialData {
+		values, ok := raw.([]interface{})
 		if !ok {
 			continue
 		}
-		fieldValues := []interface{}{}
-		for _, index := range indices {
-			indexFloat, ok := index.(float64)
-			if !ok {
-				return []map[string]interface{}{}, errors.New("unexpected type in field values index")
-			}
-			idx := int(indexFloat)
-			if idx >= 0 && idx < len(data) {
-				fieldValues = append(fieldValues, data[idx])
-			} else {
-				fieldValues = append(fieldValues, indexFloat)
-			}
+		for i := 0; i < periods && i < len(values); i++ {
+			records[i][field] = values[i]
 		}
-		statement_data[field] = fieldValues
 	}
 
-	// Converting the map of slices into a slice of maps to resemble final structure
-	statement_data_slice := make([]map[string]interface{}, 0, len(statement_data["datekey"]))
-	for i := 0; i < len(statement_data["datekey"]); i++ {
-		record := make(map[string]interface{})
-		for key, values := range statement_data {
-			// There are some cases where the data is missing for a particular key
-			if i >= len(values) {
-				continue
-			}
-			record[key] = values[i]
-		}
-		statement_data_slice = append(statement_data_slice, record)
+	for _, record := range records {
+		applyStatementAliases(record, aliases)
 	}
+	return records, nil
+}
 
-	return statement_data_slice, nil
+func applyStatementAliases(record map[string]interface{}, aliases map[string][]string) {
+	for field, alternatives := range aliases {
+		if record[field] != nil {
+			continue
+		}
+		for _, alt := range alternatives {
+			if v := record[alt]; v != nil {
+				record[field] = v
+				break
+			}
+		}
+	}
+}
+
+// Banks, REITs and utilities report on industry templates whose line items
+// carry a suffix (liabilitiesBank, totalLiabilitiesRE, operatingIncomeUti).
+// These map them onto the general template's fields, which would otherwise
+// read zero for every company in those industries.
+var balanceSheetAliases = map[string][]string{
+	"liabilities":                {"liabilitiesBank", "totalLiabilitiesRE"},
+	"accountsReceivable":         {"accountsReceivableUti"},
+	"inventory":                  {"inventoryUti"},
+	"othercurrent":               {"otherCurrentAssetsBank", "otherCurrentAssetsRE", "otherCurrentAssetsUti"},
+	"investmentsnc":              {"longTermInvestmentsRE", "longTermInvestmentsUti"},
+	"otherIntangibles":           {"otherIntanBank", "otherIntangiblesUti"},
+	"othernoncurrent":            {"otherLongTermAssetsBank", "otherLongTermAssetsRE", "otherLongTermAssetsUti"},
+	"accountsPayable":            {"accountsPayableBank", "accountsPayableRE", "accountsPayableUti"},
+	"accruedExpenses":            {"accruedExpensesBank", "accruedExpensesRE", "accruedExpensesUti"},
+	"debtc":                      {"shortTermDebtBank", "shortTermDebtUti"},
+	"currentPortDebt":            {"currentPortDebtBank", "currentPortLongTermDebtRE", "currentPortLongTermDebtUti"},
+	"otherCurrentLiabilities":    {"otherCurrentLiabilitiesBank", "otherCurrentLiabilitiesRE", "otherCurrentLiabilitiesUti"},
+	"debtnc":                     {"longTermDebtBank", "longTermDebtRE", "longTermDebtUti"},
+	"otherliabilitiesnoncurrent": {"otherLongTermLiabilitiesBank", "otherLongTermLiabilitiesRE", "otherLongTermLiabilitiesUti"},
+	"otherEquity":                {"otherEquityBank", "otherEquityRE", "otherEquityUti"},
+}
+
+var incomeStatementAliases = map[string][]string{
+	"revenue":           {"revenueBank", "revenueRE"},
+	"sgna":              {"sgaBank", "sgnaRE"},
+	"opex":              {"totalOperatingExpensesRE", "totalOperatingExpensesUti"},
+	"opinc":             {"operatingIncomeRE", "operatingIncomeUti"},
+	"interestExpense":   {"interestExpenseRE", "interestExpenseUti"},
+	"otherNonOperating": {"otherNonOperatingUti"},
+	"pretax":            {"ebtBank"},
+	"depAmorEbitda":     {"depAmorRE", "depAmorUti"},
+}
+
+var cashFlowAliases = map[string][]string{
+	"totalDepAmorCF":           {"totalDepAmorCFBank", "totalDepAmorCFUti"},
+	"changeAR":                 {"changeAccountsReceivableRE"},
+	"changeOtherNetOperAssets": {"changeOtherNetOperatingAssetsBank", "changeOtherNetOperAssetsRE"},
+	"otheroperating":           {"otherOperatingActivitiesBank", "otherOperatingActivitiesRE"},
+	"capex":                    {"capexUti"},
+	"investInSecurities":       {"investInSecuritiesRE"},
+	"otherinvesting":           {"otherInvestActSupplBank", "otherInvestingActivitiesRE", "otherInvestingActivitiesUti"},
+	"netDebtIssued":            {"netDebtIssuedBank"},
+	"commonRepurchased":        {"commonRepurchasedBank"},
+	"preferredIssued":          {"preferredIssuedBank"},
+	"preferredRepurchased":     {"preferredRepurchasedBank"},
+	"otherfinancing":           {"otherFinancingActivitiesBank", "otherFinancingActivitiesRE"},
 }
 
 func scrapeBalanceSheets(symbol string) ([]domain.BalanceSheet, error) {
 	url := fmt.Sprintf("https://stockanalysis.com/stocks/%s/financials/balance-sheet/__data.json?p=quarterly", symbol)
-	balanceSheetData, err := scrapeFinancialStatementData(url)
+	balanceSheetData, err := scrapeFinancialStatementData(url, balanceSheetAliases)
 	if err != nil {
 		return []domain.BalanceSheet{}, err
 	}
@@ -145,7 +135,7 @@ func scrapeBalanceSheets(symbol string) ([]domain.BalanceSheet, error) {
 
 func scrapeCashFlows(symbol string) ([]domain.CashFlow, error) {
 	url := fmt.Sprintf("https://stockanalysis.com/stocks/%s/financials/cash-flow-statement/__data.json?p=quarterly", symbol)
-	cashFlowData, err := scrapeFinancialStatementData(url)
+	cashFlowData, err := scrapeFinancialStatementData(url, cashFlowAliases)
 	if err != nil {
 		return []domain.CashFlow{}, err
 	}
@@ -172,7 +162,7 @@ func scrapeCashFlows(symbol string) ([]domain.CashFlow, error) {
 func scrapeIncomeStatements(symbol string) ([]domain.IncomeStatement, error) {
 	// /financials/ now serves the "overview" statement, which carries no financialData
 	url := fmt.Sprintf("https://stockanalysis.com/stocks/%s/financials/income-statement/__data.json?p=quarterly", symbol)
-	incomeStatementData, err := scrapeFinancialStatementData(url)
+	incomeStatementData, err := scrapeFinancialStatementData(url, incomeStatementAliases)
 	if err != nil {
 		return []domain.IncomeStatement{}, err
 	}
@@ -198,7 +188,7 @@ func scrapeIncomeStatements(symbol string) ([]domain.IncomeStatement, error) {
 
 func scrapeFinancialRatios(symbol string) ([]domain.FinancialRatios, error) {
 	url := fmt.Sprintf("https://stockanalysis.com/stocks/%s/financials/ratios/__data.json?p=quarterly", symbol)
-	financialRatiosData, err := scrapeFinancialStatementData(url)
+	financialRatiosData, err := scrapeFinancialStatementData(url, nil)
 	if err != nil {
 		return []domain.FinancialRatios{}, err
 	}

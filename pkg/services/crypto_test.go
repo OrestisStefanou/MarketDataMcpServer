@@ -72,3 +72,40 @@ func TestSearchCryptocurrenciesFallbackRanksRatherThanReturningFirstExactHit(t *
 		t.Errorf("got %q first, want bitcoin (exact id beats an exact symbol squatter)", results[0].Id)
 	}
 }
+
+type rankedSearchStub struct{ listStub }
+
+// CoinGecko's own ordering for "ETH": by market cap, with Tether matching on the
+// substring "eth" in its name.
+func (s *rankedSearchStub) SearchCryptocurrencies(query string) ([]domain.Cryptocurrency, error) {
+	return []domain.Cryptocurrency{
+		{Id: "ethereum", Name: "Ethereum", Symbol: "eth"},
+		{Id: "tether", Name: "Tether", Symbol: "usdt"},
+		{Id: "ethena-usde", Name: "Ethena USDe", Symbol: "usde"},
+		{Id: "eth-squatter", Name: "ETH Squatter", Symbol: "eth"},
+	}, nil
+}
+
+func TestSearchCryptocurrenciesRanksSubstringMatchesLast(t *testing.T) {
+	service, err := NewCryptoService(&rankedSearchStub{}, nil)
+	if err != nil {
+		t.Fatalf("NewCryptoService: %v", err)
+	}
+	results, err := service.SearchCryptocurrencies("ETH")
+	if err != nil {
+		t.Fatalf("search: %v", err)
+	}
+	got := make([]string, len(results))
+	for i, r := range results {
+		got[i] = r.Id
+	}
+	want := []string{"ethereum", "eth-squatter", "ethena-usde", "tether"}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("got %v, want %v", got, want)
+		}
+	}
+}

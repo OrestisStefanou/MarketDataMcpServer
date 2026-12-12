@@ -32,7 +32,10 @@ type reportingOwner struct {
 type form4Transaction struct {
 	SecurityTitle   valueField `xml:"securityTitle"`
 	TransactionDate valueField `xml:"transactionDate"`
-	Amounts         struct {
+	Coding          struct {
+		Code string `xml:"transactionCode"`
+	} `xml:"transactionCoding"`
+	Amounts struct {
 		Shares               valueField `xml:"transactionShares"`
 		PricePerShare        valueField `xml:"transactionPricePerShare"`
 		AcquiredDisposedCode valueField `xml:"transactionAcquiredDisposedCode"`
@@ -70,8 +73,11 @@ func parseForm4(raw []byte) ([]domain.InsiderTransaction, error) {
 			continue
 		}
 
+		code := strings.TrimSpace(transaction.Coding.Code)
 		transactions = append(transactions, domain.InsiderTransaction{
 			TransactionDate:       date,
+			TransactionCode:       code,
+			TransactionType:       transactionCodeDescriptions[code],
 			Ticker:                ticker,
 			Executive:             executive,
 			ExecutiveTitle:        executiveTitle,
@@ -83,6 +89,32 @@ func parseForm4(raw []byte) ([]domain.InsiderTransaction, error) {
 	}
 
 	return transactions, nil
+}
+
+// transactionCodeDescriptions spells out the SEC's Form 4 transaction codes. The
+// acquired/disposed flag alone cannot tell an open-market sale (S) from a gift (G)
+// or shares withheld for tax (F), which all report as a disposal.
+var transactionCodeDescriptions = map[string]string{
+	"P": "Open market or private purchase",
+	"S": "Open market or private sale",
+	"V": "Transaction voluntarily reported earlier than required",
+	"A": "Grant or award from the company",
+	"D": "Disposition to the company",
+	"F": "Shares withheld to pay exercise price or tax",
+	"I": "Discretionary transaction",
+	"M": "Exercise or conversion of a derivative security",
+	"C": "Conversion of a derivative security",
+	"E": "Expiration of a short derivative position",
+	"H": "Expiration or cancellation of a long derivative position",
+	"O": "Exercise of an out-of-the-money derivative security",
+	"X": "Exercise of an in-the-money or at-the-money derivative security",
+	"G": "Gift",
+	"L": "Small acquisition",
+	"W": "Acquisition or disposition by will or the laws of descent and distribution",
+	"Z": "Deposit into or withdrawal from a voting trust",
+	"J": "Other acquisition or disposition",
+	"K": "Equity swap or similar instrument",
+	"U": "Disposition due to a tender of shares in a change of control",
 }
 
 // ownerDetails collapses the reporting owners into a single name and title. A Form 4 is

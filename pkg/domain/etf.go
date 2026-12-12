@@ -4,8 +4,8 @@ type Etf struct {
 	Symbol       string
 	Name         string
 	AssetClass   string
-	Aum          float32
-	ExpenseRatio float32
+	Aum          float64
+	ExpenseRatio float64
 }
 
 type EtfHolding struct {
@@ -20,7 +20,6 @@ type EtfOverview struct {
 	AssetClass       string
 	Category         string
 	Aum              string
-	Nav              string
 	ExpenseRatio     string
 	PeRatio          string
 	Dps              string
